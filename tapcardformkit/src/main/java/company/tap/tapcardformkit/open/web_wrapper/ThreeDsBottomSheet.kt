@@ -1,6 +1,7 @@
 package company.tap.tapcardformkit.open.web_wrapper
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
@@ -43,6 +44,9 @@ class ThreeDsBottomSheet(context: Context, style: Int, var tapCardKit: TapCardKi
         }
 
         val tapBrandView = view.findViewById<TapBrandView>(R.id.tab_brand_view)
+        tapBrandView.outerConstraint.setCardBackgroundColor(ColorStateList.valueOf(context.getColor(
+            company.tap.tapuilibrary.R.color.gray)))
+
 
 
         val webView = view.findViewById<WebView>(R.id.webview3ds)
