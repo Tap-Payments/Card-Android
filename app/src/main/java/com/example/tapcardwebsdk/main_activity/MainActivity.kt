@@ -90,6 +90,7 @@ class MainActivity : AppCompatActivity() {
          */
         val operator = HashMap<String,Any>()
         operator.put("publicKey",sandboxKey.toString())
+     //   operator.put("publicKey","REPLACE_WITH_YOUR_KEY")
 
         /**
          * merchant
