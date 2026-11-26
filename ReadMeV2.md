@@ -26,7 +26,7 @@ Or, if you are on older Android studio version, they will be added in project's 
 You will need to add `Card-Android` as a dependency in your apps' build.gralde like shown here:
 ```script
 dependencies {
-    implementation 'com.github.Tap-Payments:Card-Android:0.0.33'
+    implementation 'com.github.Tap-Payments:Card-Android:1.0.17'
 }
 ```
 
