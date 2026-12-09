@@ -27,12 +27,6 @@ enum class TapFont {
     TajawalBold,
 
 
-    CirceExtraLight,
-    CirceLight,
-    CirceRegular,
-    CirceBold,
-
-
     ArabicTajawalRegular,
     ArabicTajawalMedium,
     ArabicTajawalBold,
@@ -51,21 +45,18 @@ enum class TapFont {
                 RobotoBold ->"fonts/Roboto-Bold.ttf"
 
                 TajawalRegular -> "fonts/Tajawal-Medium.ttf"
-                TajawalThin ->"fonts/Tajawal-Thin.ttf"
+                // There is no Tajawal-Thin file; ExtraLight is the lightest one shipped.
+                TajawalThin ->"fonts/Tajawal-ExtraLight.ttf"
                 TajawalLight ->"fonts/Tajawal-Regular.ttf"
                 TajawalMedium ->"fonts/Tajawal-Medium.ttf"
                 TajawalBold ->"fonts/Tajawal-Bold.ttf"
-
-                CirceExtraLight ->"fonts/Circe-ExtraLight.ttf"
-                CirceLight ->"fonts/Circe-Light.ttf"
-                CirceRegular ->"fonts/Circe-Regular.ttf"
-                CirceBold ->"fonts/Circe-Bold.ttf"
 
                 latoBold ->"fonts/Lato-Bold.ttf"
                 latoLight ->"fonts/Lato-Light.ttf"
                 latoRegular ->"fonts/Lato-Regular.ttf"
                 latoThin ->"fonts/Lato-Light.ttf"
-                latoMedium ->"fonts/Lato-Medium.ttf"
+                // There is no Lato-Medium file; Regular is the closest weight shipped.
+                latoMedium ->"fonts/Lato-Regular.ttf"
 
                 ArabicTajawalRegular ->"fonts/Tajawal-Medium.ttf"
                 ArabicTajawalMedium ->"fonts/Tajawal-Medium.ttf"
