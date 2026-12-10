@@ -141,8 +141,9 @@ class TapCardKit : LinearLayout {
             isHorizontalScrollBarEnabled = false
             scrollBarStyle = View.SCROLLBARS_INSIDE_OVERLAY
             webViewClient = MyWebViewClient()
+            // Keep the default hardware layer. A software layer (an old workaround for
+            // transparent WebViews) makes Chromium paint the CVV input squished.
             setBackgroundColor(Color.TRANSPARENT)
-            setLayerType(LAYER_TYPE_SOFTWARE, null)
         }
 
     }
