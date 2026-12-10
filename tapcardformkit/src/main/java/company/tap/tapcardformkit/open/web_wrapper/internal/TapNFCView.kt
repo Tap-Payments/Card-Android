@@ -85,29 +85,25 @@ class TapNFCView : LinearLayout {
     }
 
     fun setFontsEnglish(){
-        scanNfc.typeface = Typeface.createFromAsset(
-            context?.assets, TapFont.tapFontType(
-                TapFont.RobotoLight
-            )
-        )
-        aboutNFC.typeface = Typeface.createFromAsset(
-            context?.assets, TapFont.tapFontType(
-                TapFont.RobotoLight
-            )
-        )
+        val font = loadFont(TapFont.RobotoLight)
+        scanNfc.typeface = font
+        aboutNFC.typeface = font
     }
 
     fun setFontsArabic(){
-        scanNfc.typeface = Typeface.createFromAsset(
-            context?.assets, TapFont.tapFontType(
-                TapFont.TajawalLight
-            )
-        )
-        aboutNFC.typeface = Typeface.createFromAsset(
-            context?.assets, TapFont.tapFontType(
-                TapFont.TajawalLight
-            )
-        )
+        val font = loadFont(TapFont.TajawalLight)
+        scanNfc.typeface = font
+        aboutNFC.typeface = font
+    }
+
+    /**
+     * Apps may strip the bundled fonts (for licensing reasons). A missing font file must
+     * not crash: return null so the text uses the system font, as TapBrandView does.
+     */
+    private fun loadFont(font: TapFont): Typeface? = try {
+        Typeface.createFromAsset(context.assets, TapFont.tapFontType(font))
+    } catch (e: RuntimeException) {
+        null
     }
     fun setTheme(){
         if (ThemeManager.currentTheme.isNotEmpty() && ThemeManager.currentTheme.contains("dark")) {
