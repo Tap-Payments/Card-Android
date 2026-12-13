@@ -164,7 +164,7 @@ afterEvaluate {
 
                 groupId = "com.github.Tap-Payments"
                 artifactId = "Card-Android"
-                version = "1.0.18"
+                version = "1.0.19"
 
                 pom.withXml {
                     def dependenciesNode = asNode().appendNode('dependencies')
