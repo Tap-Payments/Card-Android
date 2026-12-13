@@ -166,15 +166,27 @@ afterEvaluate {
                 artifactId = "Card-Android"
                 version = "1.0.19"
 
+                // The publication ships the AAR file, not a Gradle component, so the POM's
+                // dependencies are written here. Apps get only what is listed: an `implementation`
+                // dependency left out (Glide, which the NFC view uses) is missing from their build.
                 pom.withXml {
                     def dependenciesNode = asNode().appendNode('dependencies')
-                    configurations.api.allDependencies.each { dep ->
-                        def depNode = dependenciesNode.appendNode('dependency')
-                        depNode.appendNode('groupId', dep.group)
-                        depNode.appendNode('artifactId', dep.name)
-                        depNode.appendNode('version', dep.version)
-                        depNode.appendNode('scope', 'compile')
+                    def listed = [] as Set
+                    def addDependencies = { configuration, scope ->
+                        configuration.allDependencies.each { dep ->
+                            if (dep.group == null || dep.version == null) return
+                            if (!listed.add("${dep.group}:${dep.name}")) return
+                            def depNode = dependenciesNode.appendNode('dependency')
+                            depNode.appendNode('groupId', dep.group)
+                            depNode.appendNode('artifactId', dep.name)
+                            depNode.appendNode('version', dep.version)
+                            depNode.appendNode('scope', scope)
+                        }
                     }
+                    // Part of the SDK's API: apps compile against these.
+                    addDependencies(configurations.api, 'compile')
+                    // Used inside the SDK only: apps need them at runtime, not on their compile path.
+                    addDependencies(configurations.implementation, 'runtime')
                 }
             }
         }
