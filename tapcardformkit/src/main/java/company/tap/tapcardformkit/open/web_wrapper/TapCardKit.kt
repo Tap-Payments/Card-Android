@@ -153,6 +153,8 @@ class TapCardKit : LinearLayout {
                 cacheMode = WebSettings.LOAD_CACHE_ELSE_NETWORK
                 useWideViewPort = true
                 loadWithOverviewMode = true
+                allowFileAccess = false
+                allowContentAccess = false
             }
             // Disable scrollbars visually
             isVerticalScrollBarEnabled = false
@@ -463,7 +465,12 @@ class TapCardKit : LinearLayout {
                 return true
 
             } else {
-                return false
+                // Keep the card view on Tap's own pages: a web page outside tap.company is not
+                // loaded where the payer types card data.
+                val url = request?.url
+                val isWebPage = url?.scheme.equals("http", ignoreCase = true) ||
+                    url?.scheme.equals("https", ignoreCase = true)
+                return request?.isForMainFrame == true && isWebPage && !isTapHostedHttpsUrl(url.toString())
             }
         }
 

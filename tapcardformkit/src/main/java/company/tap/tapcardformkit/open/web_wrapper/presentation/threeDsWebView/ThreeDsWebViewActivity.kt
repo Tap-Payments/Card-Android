@@ -56,6 +56,8 @@ class ThreeDsWebViewActivity : AppCompatActivity() {
         }
         with(webView) {
             settings.javaScriptEnabled = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
             isVerticalScrollBarEnabled = true
             requestFocus()
             webView.loadUrl(threeDsUrl)
