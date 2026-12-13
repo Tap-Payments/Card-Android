@@ -24,8 +24,6 @@ class TapCardConfiguration {
     companion object {
         private val retrofit3 = RetrofitClient.getClient3()
         private val tapSDKConfigsUrl = retrofit3.create(TapSDKConfigUrls::class.java)
-        private var testEncKey: String? = null
-        private var prodEncKey: String? = null
         private var dynamicBaseUrlResponse: String? = null
 
         @OptIn(DelicateCoroutinesApi::class)
@@ -154,8 +152,6 @@ class TapCardConfiguration {
 
             } catch (e: Exception) {
                 BASE_URL = urlWebStarter
-                testEncKey =  tapCardInputViewWeb?.context?.resources?.getString(R.string.enryptkey)
-                prodEncKey = tapCardInputViewWeb?.context?.resources?.getString(R.string.prodenryptkey)
 
                 startSDKWithConfigs(
                     tapMapConfiguration,
@@ -169,31 +165,28 @@ class TapCardConfiguration {
             }
         }
 
+        /**
+         * Takes the card page address from the CDN file only when it is on Tap's own https hosts.
+         * The file isn't signed, so its encryption keys are never used: the keys ship with the
+         * SDK (see [getPublicEncryptionKey]).
+         */
         private fun applySDKConfig(config: TapSDKConfigUrlResponse) {
-            BASE_URL = config.baseURL
-            prodEncKey = config.prodEncKey
-            testEncKey = config.testEncKey
-            urlWebStarter = config.baseURL
+            if (isTapHostedHttpsUrl(config.baseURL)) urlWebStarter = config.baseURL
+            BASE_URL = urlWebStarter
         }
 
         private fun cacheSDKConfig(context: Context, config: TapSDKConfigUrlResponse) {
-            Pref.setValue(context, cachedBaseUrlKey, config.baseURL)
-            Pref.setValue(context, cachedTestEncKeyKey, config.testEncKey)
-            Pref.setValue(context, cachedProdEncKeyKey, config.prodEncKey)
+            if (isTapHostedHttpsUrl(config.baseURL)) Pref.setValue(context, cachedBaseUrlKey, config.baseURL)
         }
 
-        /** @return the config stored by the last successful download, or null if there is none. */
+        /** @return the page address stored by the last good download, or null if there is none. */
         private fun readCachedSDKConfig(context: Context): TapSDKConfigUrlResponse? {
             val baseUrl = Pref.getValue(context, cachedBaseUrlKey, "")
-            val testKey = Pref.getValue(context, cachedTestEncKeyKey, "")
-            val prodKey = Pref.getValue(context, cachedProdEncKeyKey, "")
-            if (baseUrl.isBlank() || testKey.isBlank() || prodKey.isBlank()) return null
-            return TapSDKConfigUrlResponse(baseUrl, testKey, prodKey)
+            if (!isTapHostedHttpsUrl(baseUrl)) return null
+            return TapSDKConfigUrlResponse(baseUrl, "", "")
         }
 
         private const val cachedBaseUrlKey = "cachedSdkConfigBaseUrl"
-        private const val cachedTestEncKeyKey = "cachedSdkConfigTestEncKey"
-        private const val cachedProdEncKeyKey = "cachedSdkConfigProdEncKey"
 
         private fun startSDKWithConfigs(
             tapMapConfiguration: HashMap<String, Any>,
@@ -224,25 +217,11 @@ class TapCardConfiguration {
             publicKey: String?,
             tapCardInputViewWeb: TapCardKit?
         ): String? {
-            if (!testEncKey.isNullOrBlank() && !prodEncKey.isNullOrBlank()) {
-                return if (publicKey?.contains("test") == true) {
-                   // println("EncKey>>>>>" + testEncKey)
-                    testEncKey
-                } else {
-                  //  println("EncKey<<<<<<" + prodEncKey)
-                    prodEncKey
-                }
+            return if (publicKey?.contains("test") == true) {
+                tapCardInputViewWeb?.context?.resources?.getString(R.string.enryptkey)
             } else {
-              //  println("EncKey<<<<<<>>>>>>>>>" + testEncKey)
-                return if (publicKey?.contains("test") == true) {
-                    tapCardInputViewWeb?.context?.resources?.getString(R.string.enryptkey)
-                }else{
-                    tapCardInputViewWeb?.context?.resources?.getString(R.string.prodenryptkey)
-                }
-
-
+                tapCardInputViewWeb?.context?.resources?.getString(R.string.prodenryptkey)
             }
-
         }
 
     }
