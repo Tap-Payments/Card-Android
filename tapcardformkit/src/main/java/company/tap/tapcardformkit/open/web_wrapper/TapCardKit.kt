@@ -38,6 +38,7 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONObject
 import java.net.URLEncoder
 import java.util.*
 
@@ -80,22 +81,34 @@ class TapCardKit : LinearLayout {
         var languageThemePair: Pair<String?, String?> = Pair("", "")
 
        // var card: Card? = null
+        // Values reach the page as JSON literals, never pasted into the script source: a value
+        // with a quote in it (a tampered IP lookup, a 3DS return URL) could otherwise run its own
+        // script inside the card page.
         fun fillCardNumber(
             cardNumber: String,
             expiryDate: String,
             cvv: String,
             cardHolderName: String
         ) {
-            cardWebview.loadUrl("javascript:window.fillCardInputs({cardNumber:'$cardNumber',expiryDate:'$expiryDate',cvv:'$cvv',cardHolderName:'$cardHolderName'})")
+            val inputs = JSONObject()
+                .put("cardNumber", cardNumber)
+                .put("expiryDate", expiryDate)
+                .put("cvv", cvv)
+                .put("cardHolderName", cardHolderName)
+            cardWebview.evaluateJavascript("window.fillCardInputs(${jsLiteral(inputs.toString())})", null)
         }
 
         fun setIpAddress(ipAddress: String) {
-            cardWebview.loadUrl("javascript:window.setIP('$ipAddress')")
+            if (!isIpAddress(ipAddress)) return
+            cardWebview.evaluateJavascript("window.setIP(${jsLiteral(JSONObject.quote(ipAddress))})", null)
         }
 
 
         fun generateTapAuthenticate(authIdPayer: String) {
-            cardWebview.loadUrl("javascript:window.loadAuthentication('$authIdPayer')")
+            cardWebview.evaluateJavascript(
+                "window.loadAuthentication(${jsLiteral(JSONObject.quote(authIdPayer))})",
+                null
+            )
         }
 
 
@@ -524,7 +537,7 @@ class TapCardKit : LinearLayout {
     }
 
     fun generateTapToken() {
-        cardWebview.loadUrl("javascript:window.generateTapToken()")
+        cardWebview.evaluateJavascript("window.generateTapToken()", null)
     }
     override fun onDetachedFromWindow() {
         cardWebview.destroy()
@@ -544,3 +557,17 @@ fun WebView.handleSSlError(error: SslError?, handler: SslErrorHandler?) {
     CardDataConfiguration.getTapCardStatusListener()
         ?.onCardError("The secure connection to the card page failed (SSL error ${error?.primaryError}).")
 }
+
+/**
+ * JSON is valid JavaScript except for the line and paragraph separators, which older JavaScript
+ * engines reject inside string literals.
+ */
+internal fun jsLiteral(json: String): String =
+    json.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+
+private val IPV4 = Regex("^((25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.){3}(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)$")
+private val IPV6 = Regex("^[0-9A-Fa-f:.]{2,45}$")
+
+/** True for a plain IPv4 or IPv6 address literal, the only thing the page expects from the IP lookup. */
+internal fun isIpAddress(value: String): Boolean =
+    IPV4.matches(value) || (value.contains(':') && IPV6.matches(value))
