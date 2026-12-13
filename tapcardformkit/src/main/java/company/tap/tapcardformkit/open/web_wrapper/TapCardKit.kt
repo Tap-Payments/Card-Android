@@ -39,6 +39,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
+import java.net.URI
+import java.net.URISyntaxException
 import java.net.URLEncoder
 import java.util.*
 
@@ -216,7 +218,7 @@ class TapCardKit : LinearLayout {
             if (usersResponse.android.toString()
                     .contains(BuildConfig.VERSION_CODE.toString())
             ) {
-                usersResponse.android.`50`
+                usersResponse.android.`50`.takeIf { isTapHostedHttpsUrl(it) }
             } else {
                 null
             }
@@ -571,3 +573,20 @@ private val IPV6 = Regex("^[0-9A-Fa-f:.]{2,45}$")
 /** True for a plain IPv4 or IPv6 address literal, the only thing the page expects from the IP lookup. */
 internal fun isIpAddress(value: String): Boolean =
     IPV4.matches(value) || (value.contains(':') && IPV6.matches(value))
+
+/**
+ * True when [url] is an https address on tap.company or one of its subdomains. A page address
+ * that arrives from outside the SDK (the CDN files, which aren't signed) is used only if it is
+ * one; anything else keeps the built-in page, so a tampered file can't send card data elsewhere.
+ */
+internal fun isTapHostedHttpsUrl(url: String?): Boolean {
+    if (url.isNullOrBlank()) return false
+    val uri = try {
+        URI(url)
+    } catch (e: URISyntaxException) {
+        return false
+    }
+    val host = uri.host?.lowercase(Locale.ROOT) ?: return false
+    return uri.scheme.equals("https", ignoreCase = true) &&
+        (host == "tap.company" || host.endsWith(".tap.company"))
+}
