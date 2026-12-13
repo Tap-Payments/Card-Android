@@ -13,7 +13,7 @@ We at [Tap Payments](https://www.tap.company/) strive to make your payments easi
 - [Steps overview](#steps-overview)
 - [Get your Tap keys](#get-your-tap-keys)
 - [Installation](#installation)
-  - [Bundled fonts and licences](#bundled-fonts-and-licences)
+  - [Bundled fonts and licences](BUNDLED_FONTS.md)
   - [Security behaviour (1.0.19 and later)](#security-behaviour-1019-and-later)
   - [Copy and cut in the card fields](#copy-and-cut-in-the-card-fields)
 - [Simple Integration](#simple-integration)
@@ -76,25 +76,10 @@ dependencies {
 }
 ```
 
-## Bundled fonts and licences
-The SDK ships these fonts in `assets/fonts/`. They are used only for a few native labels (such as the "Powered by Tap" back label); the card form itself is a web page and does not use them.
+## Fonts
 
-| Font | Licence | Licence file in the AAR |
-|---|---|---|
-| Lato | SIL Open Font License 1.1 | `assets/fonts/licenses/OFL-Lato.txt` |
-| Roboto | Apache License 2.0 | `assets/fonts/licenses/LICENSE-Roboto-Apache-2.0.txt` |
-| Tajawal | SIL Open Font License 1.1 | `assets/fonts/licenses/OFL-Tajawal.txt` |
-
-You can leave the fonts out of your app. The SDK then uses the system font for those labels; nothing else changes. In your app module:
-```groovy
-android {
-    androidResources {
-        // Setting a pattern replaces AGP's default list, so the defaults are repeated after "!*.ttf".
-        ignoreAssetsPattern "!*.ttf:!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"
-    }
-}
-```
-This removes every `.ttf` file under your app's `assets/`, including your own; check your APK afterwards. Patterns with a wildcard in the middle, such as `Lato-*.ttf`, are not supported and remove nothing.
+> [!NOTE]
+> The SDK bundles the Lato, Roboto and Tajawal fonts for a few native labels. Their licences, and how to leave the fonts out of your app, are in [Bundled fonts and licences](BUNDLED_FONTS.md).
 
 ## Security behaviour (1.0.19 and later)
 What you may notice compared with earlier versions:
