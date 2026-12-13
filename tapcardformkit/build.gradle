@@ -166,7 +166,7 @@ afterEvaluate {
 
                 groupId = "com.github.Tap-Payments"
                 artifactId = "Card-Android"
-                version = "1.0.19"
+                version = "1.0.20"
 
                 // The publication ships the AAR file, not a Gradle component, so the POM's
                 // dependencies are written here. Apps get only what is listed: an `implementation`
