@@ -79,6 +79,10 @@ class TapCardKit : LinearLayout {
         var alreadyEvaluated = false
         var NFCopened: Boolean = false
         lateinit var threeDsResponse: ThreeDsResponse
+
+        /** The 3DS page address, or null when no 3DS response is set (for example after process death). */
+        fun threeDsUrlOrNull(): String? =
+            if (::threeDsResponse.isInitialized) threeDsResponse.threeDsUrl else null
         lateinit var cardWebview: WebView
         var languageThemePair: Pair<String?, String?> = Pair("", "")
 
@@ -384,7 +388,9 @@ class TapCardKit : LinearLayout {
                 if (request?.url.toString().contains(CardFormWebStatus.onHeightChange.name)) {
                     val newHeight = request?.url?.getQueryParameter(keyValueName)
                     val params: ViewGroup.LayoutParams? = webViewFrame.layoutParams
-                    params?.height = webViewFrame.context.getDimensionsInDp(newHeight?.toInt()?.plus(15) ?: 95)
+                    params?.height = webViewFrame.context.getDimensionsInDp(
+                        newHeight?.toDoubleOrNull()?.toInt()?.plus(15) ?: 95
+                    )
                     webViewFrame.layoutParams = params
 
                     CardDataConfiguration.getTapCardStatusListener()
@@ -405,8 +411,18 @@ class TapCardKit : LinearLayout {
                      */
                     val queryParams =
                         request?.url?.getQueryParameterFromUri(keyValueName).toString()
-                    threeDsResponse =  queryParams.getModelFromJson()
-                    navigateTo3dsActivity()
+                    val response = try {
+                        queryParams.getModelFromJson()
+                    } catch (e: Exception) {
+                        null
+                    }
+                    if (response != null && isHttpsUrl(response.threeDsUrl)) {
+                        threeDsResponse = response
+                        navigateTo3dsActivity()
+                    } else {
+                        CardDataConfiguration.getTapCardStatusListener()
+                            ?.onCardError("Failed to start authentication process")
+                    }
 
 
                 }
@@ -599,4 +615,15 @@ internal fun isTapHostedHttpsUrl(url: String?): Boolean {
  */
 internal class QuietWebChromeClient : WebChromeClient() {
     override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean = true
+}
+
+/** True when [url] parses as an https address with a host. Used for the 3DS page, which is a bank's. */
+internal fun isHttpsUrl(url: String?): Boolean {
+    if (url.isNullOrBlank()) return false
+    val uri = try {
+        URI(url)
+    } catch (e: URISyntaxException) {
+        return false
+    }
+    return uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank()
 }
