@@ -63,6 +63,23 @@ class TapCardKit : LinearLayout {
      */
     private var isCardReady = false
 
+    // Declared before the init block that sets up the web view, so they hold their initial
+    // values when it installs the copy and cut guard.
+    private var copyCutGuardMode = CopyCutGuard.Mode.OFF
+    private var copyCutScriptHandler: androidx.webkit.ScriptHandler? = null
+
+    /**
+     * Stops the payer from copying or cutting text out of the card fields (card number, expiry,
+     * CVV, card holder name). Pasting still works. On by default.
+     * Set it before `init` (or `TapCardConfiguration.configureWithTapCardDictionaryConfiguration`):
+     * it applies from the next load of the card form.
+     */
+    var disableCopyAndCut: Boolean = true
+        set(value) {
+            field = value
+            installCopyCutGuard()
+        }
+
     /**
      * Both lookups start as soon as the view exists, so they overlap with the merchant's
      * setup and the config download instead of running one after another in front of the
@@ -166,7 +183,14 @@ class TapCardKit : LinearLayout {
             // transparent WebViews) makes Chromium paint the CVV input squished.
             setBackgroundColor(Color.TRANSPARENT)
         }
+        installCopyCutGuard()
+    }
 
+    private fun installCopyCutGuard() {
+        val webView = findViewById<WebView>(R.id.webview) ?: return
+        val (mode, handler) = CopyCutGuard.install(webView, disableCopyAndCut, copyCutScriptHandler)
+        copyCutGuardMode = mode
+        copyCutScriptHandler = handler
     }
 
 
@@ -317,6 +341,8 @@ class TapCardKit : LinearLayout {
              * main checker if url start with "tapCardWebSDK://"
              */
             if (request?.url.toString().startsWith(CardWebUrlPrefix, ignoreCase = true)) {
+                // Older WebViews only: covers a card fields' iframe that reloaded since.
+                CopyCutGuard.applyToLoadedPage(webView, copyCutGuardMode)
                 /**
                  * listen for states of cardWebStatus of onReady , onValidInput .. etc
                  */
@@ -490,6 +516,7 @@ class TapCardKit : LinearLayout {
                 null
             )
             drawClippedCardShadow(view)
+            CopyCutGuard.applyToLoadedPage(view, copyCutGuardMode)
         }
 
         /**

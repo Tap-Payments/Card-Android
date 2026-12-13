@@ -92,6 +92,18 @@ What you may notice compared with earlier versions:
 - The SDK no longer writes card data, the card configuration or request URLs to logcat, and the card scanner no longer shows the scanned number in a toast.
 - The encryption keys always come from the SDK itself; the remote configuration file can change only the card page address, and only to a `tap.company` address.
 
+## Copy and cut in the card fields
+From 1.0.20 the payer can't copy or cut text out of the card fields (card number, expiry, CVV, card holder name). The text selection menu's Copy and Cut, and the keyboard shortcuts, put nothing on the clipboard, and Cut leaves the text in place. Pasting still works, so the payer can still paste a card number in.
+
+It is on by default. To allow copy and cut, set `disableCopyAndCut` before you initialise the card form:
+
+```kotlin
+tapCardKit.disableCopyAndCut = false
+TapCardConfiguration.configureWithTapCardDictionaryConfiguration(this, tapCardKit, configuration, this)
+```
+
+The setting applies from the next load of the card form. Card-iOS has the same option on `TapCardView`.
+
 # Simple Integration
 You can initialize `Card-Android` in different ways
 
