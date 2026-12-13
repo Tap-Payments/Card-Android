@@ -2,7 +2,6 @@ package company.tap.tapcardformkit.open.web_wrapper
 
 
 import android.annotation.SuppressLint
-import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -536,43 +535,12 @@ class TapCardKit : LinearLayout {
 /** How long the page load may wait for the per-version url prefix before using the default. */
 private const val URL_PREFIX_LOOKUP_TIMEOUT_MS = 2000L
 
-fun  WebView.handleSSlError(error: SslError?, handler: SslErrorHandler?){
-    val builder = AlertDialog.Builder(this.context)
-    var message: String = when (error?.primaryError) {
-        SslError.SSL_EXPIRED -> resources.getString(R.string.ssl_error_certificate)
-        SslError.SSL_IDMISMATCH -> resources.getString(R.string.ssl_error_host_name)
-        SslError.SSL_NOTYETVALID ->  resources.getString(R.string.ssl_error_certifc_error)
-        SslError.SSL_UNTRUSTED ->  resources.getString(R.string.ssl_error_certifc_not_trusted)
-        SslError.SSL_DATE_INVALID ->  resources.getString(R.string.ssl_error_certifc_not_trusted)
-        SslError.SSL_INVALID ->  resources.getString(R.string.ssl_error_certifc_not_trusted)
-
-        else ->  resources.getString(R.string.ssl_error_certifc_uknwon_ssl_error)
-    }
-    message += resources.getString(R.string.continueSubtitle)
-    builder.setTitle(resources.getString(R.string.ssl_error))
-    builder.setMessage(message)
-    builder.setPositiveButton(
-        resources.getString(R.string.continueTitle)
-    ) { dialog, which -> handler?.proceed() }
-    builder.setNegativeButton(
-        resources.getString(R.string.canceltitle)
-    ) { dialog, which ->
-        handler?.cancel()
-    }
-        if (error?.primaryError != SslError.SSL_IDMISMATCH) {
-        val dialog = builder.create()
-        dialog.show()
-    } else {
-           /* if (BuildConfig.DEBUG) {
-                handler?.proceed() // Debug only
-            } else {*/
-                handler?.cancel() // Release always cancels
-          //  }
-    }
-
-
+/**
+ * A certificate error on the card page or the 3DS page means the connection can't be trusted:
+ * someone may be intercepting it. Never continue past it, not even when the payer asks to.
+ */
+fun WebView.handleSSlError(error: SslError?, handler: SslErrorHandler?) {
+    handler?.cancel()
+    CardDataConfiguration.getTapCardStatusListener()
+        ?.onCardError("The secure connection to the card page failed (SSL error ${error?.primaryError}).")
 }
-
-
-
-
