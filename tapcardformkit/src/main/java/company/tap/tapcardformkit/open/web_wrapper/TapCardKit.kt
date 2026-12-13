@@ -2,7 +2,6 @@ package company.tap.tapcardformkit.open.web_wrapper
 
 
 import android.annotation.SuppressLint
-import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -39,6 +38,9 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONObject
+import java.net.URI
+import java.net.URISyntaxException
 import java.net.URLEncoder
 import java.util.*
 
@@ -77,26 +79,42 @@ class TapCardKit : LinearLayout {
         var alreadyEvaluated = false
         var NFCopened: Boolean = false
         lateinit var threeDsResponse: ThreeDsResponse
+
+        /** The 3DS page address, or null when no 3DS response is set (for example after process death). */
+        fun threeDsUrlOrNull(): String? =
+            if (::threeDsResponse.isInitialized) threeDsResponse.threeDsUrl else null
         lateinit var cardWebview: WebView
         var languageThemePair: Pair<String?, String?> = Pair("", "")
 
        // var card: Card? = null
+        // Values reach the page as JSON literals, never pasted into the script source: a value
+        // with a quote in it (a tampered IP lookup, a 3DS return URL) could otherwise run its own
+        // script inside the card page.
         fun fillCardNumber(
             cardNumber: String,
             expiryDate: String,
             cvv: String,
             cardHolderName: String
         ) {
-            cardWebview.loadUrl("javascript:window.fillCardInputs({cardNumber:'$cardNumber',expiryDate:'$expiryDate',cvv:'$cvv',cardHolderName:'$cardHolderName'})")
+            val inputs = JSONObject()
+                .put("cardNumber", cardNumber)
+                .put("expiryDate", expiryDate)
+                .put("cvv", cvv)
+                .put("cardHolderName", cardHolderName)
+            cardWebview.evaluateJavascript("window.fillCardInputs(${jsLiteral(inputs.toString())})", null)
         }
 
         fun setIpAddress(ipAddress: String) {
-            cardWebview.loadUrl("javascript:window.setIP('$ipAddress')")
+            if (!isIpAddress(ipAddress)) return
+            cardWebview.evaluateJavascript("window.setIP(${jsLiteral(JSONObject.quote(ipAddress))})", null)
         }
 
 
         fun generateTapAuthenticate(authIdPayer: String) {
-            cardWebview.loadUrl("javascript:window.loadAuthentication('$authIdPayer')")
+            cardWebview.evaluateJavascript(
+                "window.loadAuthentication(${jsLiteral(JSONObject.quote(authIdPayer))})",
+                null
+            )
         }
 
 
@@ -135,12 +153,15 @@ class TapCardKit : LinearLayout {
                 cacheMode = WebSettings.LOAD_CACHE_ELSE_NETWORK
                 useWideViewPort = true
                 loadWithOverviewMode = true
+                allowFileAccess = false
+                allowContentAccess = false
             }
             // Disable scrollbars visually
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
             scrollBarStyle = View.SCROLLBARS_INSIDE_OVERLAY
             webViewClient = MyWebViewClient()
+            webChromeClient = QuietWebChromeClient()
             // Keep the default hardware layer. A software layer (an old workaround for
             // transparent WebViews) makes Chromium paint the CVV input squished.
             setBackgroundColor(Color.TRANSPARENT)
@@ -204,7 +225,7 @@ class TapCardKit : LinearLayout {
             if (usersResponse.android.toString()
                     .contains(BuildConfig.VERSION_CODE.toString())
             ) {
-                usersResponse.android.`50`
+                usersResponse.android.`50`.takeIf { isTapHostedHttpsUrl(it) }
             } else {
                 null
             }
@@ -369,7 +390,9 @@ class TapCardKit : LinearLayout {
                 if (request?.url.toString().contains(CardFormWebStatus.onHeightChange.name)) {
                     val newHeight = request?.url?.getQueryParameter(keyValueName)
                     val params: ViewGroup.LayoutParams? = webViewFrame.layoutParams
-                    params?.height = webViewFrame.context.getDimensionsInDp(newHeight?.toInt()?.plus(15) ?: 95)
+                    params?.height = webViewFrame.context.getDimensionsInDp(
+                        newHeight?.toDoubleOrNull()?.toInt()?.plus(15) ?: 95
+                    )
                     webViewFrame.layoutParams = params
 
                     CardDataConfiguration.getTapCardStatusListener()
@@ -390,8 +413,18 @@ class TapCardKit : LinearLayout {
                      */
                     val queryParams =
                         request?.url?.getQueryParameterFromUri(keyValueName).toString()
-                    threeDsResponse =  queryParams.getModelFromJson()
-                    navigateTo3dsActivity()
+                    val response = try {
+                        queryParams.getModelFromJson()
+                    } catch (e: Exception) {
+                        null
+                    }
+                    if (response != null && isHttpsUrl(response.threeDsUrl)) {
+                        threeDsResponse = response
+                        navigateTo3dsActivity()
+                    } else {
+                        CardDataConfiguration.getTapCardStatusListener()
+                            ?.onCardError("Failed to start authentication process")
+                    }
 
 
                 }
@@ -432,7 +465,12 @@ class TapCardKit : LinearLayout {
                 return true
 
             } else {
-                return false
+                // Keep the card view on Tap's own pages: a web page outside tap.company is not
+                // loaded where the payer types card data.
+                val url = request?.url
+                val isWebPage = url?.scheme.equals("http", ignoreCase = true) ||
+                    url?.scheme.equals("https", ignoreCase = true)
+                return request?.isForMainFrame == true && isWebPage && !isTapHostedHttpsUrl(url.toString())
             }
         }
 
@@ -525,7 +563,7 @@ class TapCardKit : LinearLayout {
     }
 
     fun generateTapToken() {
-        cardWebview.loadUrl("javascript:window.generateTapToken()")
+        cardWebview.evaluateJavascript("window.generateTapToken()", null)
     }
     override fun onDetachedFromWindow() {
         cardWebview.destroy()
@@ -536,43 +574,63 @@ class TapCardKit : LinearLayout {
 /** How long the page load may wait for the per-version url prefix before using the default. */
 private const val URL_PREFIX_LOOKUP_TIMEOUT_MS = 2000L
 
-fun  WebView.handleSSlError(error: SslError?, handler: SslErrorHandler?){
-    val builder = AlertDialog.Builder(this.context)
-    var message: String = when (error?.primaryError) {
-        SslError.SSL_EXPIRED -> resources.getString(R.string.ssl_error_certificate)
-        SslError.SSL_IDMISMATCH -> resources.getString(R.string.ssl_error_host_name)
-        SslError.SSL_NOTYETVALID ->  resources.getString(R.string.ssl_error_certifc_error)
-        SslError.SSL_UNTRUSTED ->  resources.getString(R.string.ssl_error_certifc_not_trusted)
-        SslError.SSL_DATE_INVALID ->  resources.getString(R.string.ssl_error_certifc_not_trusted)
-        SslError.SSL_INVALID ->  resources.getString(R.string.ssl_error_certifc_not_trusted)
-
-        else ->  resources.getString(R.string.ssl_error_certifc_uknwon_ssl_error)
-    }
-    message += resources.getString(R.string.continueSubtitle)
-    builder.setTitle(resources.getString(R.string.ssl_error))
-    builder.setMessage(message)
-    builder.setPositiveButton(
-        resources.getString(R.string.continueTitle)
-    ) { dialog, which -> handler?.proceed() }
-    builder.setNegativeButton(
-        resources.getString(R.string.canceltitle)
-    ) { dialog, which ->
-        handler?.cancel()
-    }
-        if (error?.primaryError != SslError.SSL_IDMISMATCH) {
-        val dialog = builder.create()
-        dialog.show()
-    } else {
-           /* if (BuildConfig.DEBUG) {
-                handler?.proceed() // Debug only
-            } else {*/
-                handler?.cancel() // Release always cancels
-          //  }
-    }
-
-
+/**
+ * A certificate error on the card page or the 3DS page means the connection can't be trusted:
+ * someone may be intercepting it. Never continue past it, not even when the payer asks to.
+ */
+fun WebView.handleSSlError(error: SslError?, handler: SslErrorHandler?) {
+    handler?.cancel()
+    CardDataConfiguration.getTapCardStatusListener()
+        ?.onCardError("The secure connection to the card page failed (SSL error ${error?.primaryError}).")
 }
 
+/**
+ * JSON is valid JavaScript except for the line and paragraph separators, which older JavaScript
+ * engines reject inside string literals.
+ */
+internal fun jsLiteral(json: String): String =
+    json.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
 
+private val IPV4 = Regex("^((25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.){3}(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)$")
+private val IPV6 = Regex("^[0-9A-Fa-f:.]{2,45}$")
 
+/** True for a plain IPv4 or IPv6 address literal, the only thing the page expects from the IP lookup. */
+internal fun isIpAddress(value: String): Boolean =
+    IPV4.matches(value) || (value.contains(':') && IPV6.matches(value))
 
+/**
+ * True when [url] is an https address on tap.company or one of its subdomains. A page address
+ * that arrives from outside the SDK (the CDN files, which aren't signed) is used only if it is
+ * one; anything else keeps the built-in page, so a tampered file can't send card data elsewhere.
+ */
+internal fun isTapHostedHttpsUrl(url: String?): Boolean {
+    if (url.isNullOrBlank()) return false
+    val uri = try {
+        URI(url)
+    } catch (e: URISyntaxException) {
+        return false
+    }
+    val host = uri.host?.lowercase(Locale.ROOT) ?: return false
+    return uri.scheme.equals("https", ignoreCase = true) &&
+        (host == "tap.company" || host.endsWith(".tap.company"))
+}
+
+/**
+ * Without a WebChromeClient that handles them, Chromium writes the page's console messages to
+ * logcat together with the page address, and the card page's address carries the card
+ * configuration (customer contact details, merchant, public key). Consume them.
+ */
+internal class QuietWebChromeClient : WebChromeClient() {
+    override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean = true
+}
+
+/** True when [url] parses as an https address with a host. Used for the 3DS page, which is a bank's. */
+internal fun isHttpsUrl(url: String?): Boolean {
+    if (url.isNullOrBlank()) return false
+    val uri = try {
+        URI(url)
+    } catch (e: URISyntaxException) {
+        return false
+    }
+    return uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank()
+}

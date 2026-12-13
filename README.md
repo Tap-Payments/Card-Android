@@ -85,6 +85,13 @@ android {
 ```
 This removes every `.ttf` file under your app's `assets/`, including your own; check your APK afterwards. Patterns with a wildcard in the middle, such as `Lato-*.ttf`, are not supported and remove nothing.
 
+## Security behaviour (1.0.19 and later)
+What you may notice compared with earlier versions:
+- A TLS certificate error on the card page or the 3DS page no longer shows a "Continue" dialog. The page is not loaded and `onCardError` is called. To test behind a network that intercepts TLS (a corporate or debugging proxy), install its certificate as a user CA in a debug build of your app.
+- The card view loads only pages on `https://*.tap.company`, and a 3DS page only when it is an https address. Anything else is not opened, and a bad 3DS address calls `onCardError`.
+- The SDK no longer writes card data, the card configuration or request URLs to logcat, and the card scanner no longer shows the scanned number in a toast.
+- The encryption keys always come from the SDK itself; the remote configuration file can change only the card page address, and only to a `tap.company` address.
+
 # Simple Integration
 You can initialize `Card-Android` in different ways
 
