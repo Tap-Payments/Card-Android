@@ -19,6 +19,8 @@ import company.tap.tapcardformkit.getDeviceSpecs
 import company.tap.tapcardformkit.open.CardDataConfiguration
 import company.tap.tapcardformkit.open.web_wrapper.TapCardKit
 import company.tap.tapcardformkit.open.web_wrapper.handleSSlError
+import company.tap.tapcardformkit.open.web_wrapper.QuietWebChromeClient
+import company.tap.tapcardformkit.open.web_wrapper.isHttpsUrl
 import company.tap.taplocalizationkit.LocalizationManager
 import java.util.*
 
@@ -35,6 +37,13 @@ class ThreeDsWebViewActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val threeDsUrl = TapCardKit.threeDsUrlOrNull()?.takeIf { isHttpsUrl(it) }
+        if (threeDsUrl == null) {
+            CardDataConfiguration.getTapCardStatusListener()
+                ?.onCardError("Failed to start authentication process")
+            finish()
+            return
+        }
         setContentView(R.layout.activity_three_ds_web_view)
         LocalizationManager.setLocale(this, Locale(CardDataConfiguration.lanuage.toString()))
 
@@ -47,10 +56,13 @@ class ThreeDsWebViewActivity : AppCompatActivity() {
         }
         with(webView) {
             settings.javaScriptEnabled = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
             isVerticalScrollBarEnabled = true
             requestFocus()
-            webView.loadUrl(TapCardKit.threeDsResponse.threeDsUrl)
+            webView.loadUrl(threeDsUrl)
             webViewClient = threeDsWebViewClient()
+            webChromeClient = QuietWebChromeClient()
         }
 
         threeDsBottomsheet = ThreeDsBottomSheetFragment(webView, onCancel = {
@@ -71,15 +83,12 @@ class ThreeDsWebViewActivity : AppCompatActivity() {
             webView: WebView?,
             request: WebResourceRequest?
         ): Boolean {
-            Log.e("url3ds", request?.url.toString())
-            when (request?.url?.toString()?.contains(TapCardKit.threeDsResponse.keyword)) {
-                true -> {
-                    threeDsBottomsheet.dialog?.dismiss()
-                    TapCardKit.generateTapAuthenticate(request.url?.toString().toString())
-                }
-
-                false -> {}
-                else -> {}
+            // An empty keyword would match the first page the bank opens.
+            val url = request?.url?.toString()
+            val keyword: String? = TapCardKit.threeDsResponse.keyword
+            if (url != null && !keyword.isNullOrBlank() && url.contains(keyword)) {
+                threeDsBottomsheet.dialog?.dismiss()
+                TapCardKit.generateTapAuthenticate(url)
             }
             return true
 
