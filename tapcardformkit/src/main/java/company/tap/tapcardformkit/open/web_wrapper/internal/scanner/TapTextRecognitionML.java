@@ -59,9 +59,6 @@ public class TapTextRecognitionML {
         for (Text.TextBlock block : blocks) {
             String blockText = block.getText();
 
-            System.out.println("Block text length: " + blockText.length());
-            System.out.println("Block text: " + blockText);
-            System.out.println("Block lines count: " + block.getLines().size());
 
             if (isHolderName(blockText))
                 card.setCardHolder(blockText);

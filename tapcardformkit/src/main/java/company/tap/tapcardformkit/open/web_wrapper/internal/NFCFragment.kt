@@ -115,23 +115,10 @@ class NFCFragment : Fragment() {
     }
 
     fun showCardInfo(emvCard: TapEmvCard) {
-        val text = TextUtils.join(
-            "\n", arrayOf(
-                TapCardUtils.formatCardNumber(emvCard.cardNumber, emvCard.type),
-                DateFormat.format("M/y", emvCard.expireDate),
-                "---",
-                "Bank info (probably): ",
-                emvCard.atrDescription,
-                "---",
-                emvCard.toString().replace(", ", ",\n")
-            )
-        )
-      // Toast.makeText(context, text, Toast.LENGTH_LONG).show()
       Toast.makeText(context, LocalizationManager.getValue("scanSuccess", "NFC") as String, Toast.LENGTH_LONG).show()
 
         val fragmentTransaction: FragmentTransaction? = fragmentManager?.beginTransaction()
         fragmentTransaction?.remove(this)?.commit()
-        Log.e("showCardInfo:", text)
 
     }
 
