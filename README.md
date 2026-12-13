@@ -8,6 +8,17 @@ We at [Tap Payments](https://www.tap.company/) strive to make your payments easi
 [![SDK Version](https://img.shields.io/badge/targetSdkVersion-33-informational.svg)](https://stuff.mit.edu/afs/sipb/project/android/docs/reference/packages.html)
 [![SDK Version](https://img.shields.io/badge/latestVersion-0.0.52-informational.svg)](https://stuff.mit.edu/afs/sipb/project/android/docs/reference/packages.html)
 
+- [Demo](#demo)
+- [Requirements](#requirements)
+- [Steps overview](#steps-overview)
+- [Get your Tap keys](#get-your-tap-keys)
+- [Installation](#installation)
+  - [Bundled fonts and licences](#bundled-fonts-and-licences)
+  - [Security behaviour (1.0.19 and later)](#security-behaviour-1019-and-later)
+  - [Copy and cut in the card fields](#copy-and-cut-in-the-card-fields)
+- [Simple Integration](#simple-integration)
+- [Advanced Integration](#advanced-integration)
+
 # Demo
 ![Imgur](https://i.imgur.com/qLaQdN5.gif)
 
