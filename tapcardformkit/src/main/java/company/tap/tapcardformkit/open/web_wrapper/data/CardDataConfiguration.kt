@@ -79,7 +79,6 @@ object CardDataConfiguration {
             }
         } else if (urlString != null) {
             if (context != null) {
-                println("urlString>>>" + urlString)
                 ThemeManager.loadTapTheme(context, urlString, "lighttheme")
             }
         }
@@ -100,7 +99,6 @@ object CardDataConfiguration {
         } else if (urlString != null) {
             if (context != null) {
                 LocalizationManager.loadTapLocale(context, urlString)
-                Log.e("local", urlString.toString())
 
             }
         }

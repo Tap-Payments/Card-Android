@@ -155,6 +155,7 @@ class TapCardKit : LinearLayout {
             isHorizontalScrollBarEnabled = false
             scrollBarStyle = View.SCROLLBARS_INSIDE_OVERLAY
             webViewClient = MyWebViewClient()
+            webChromeClient = QuietWebChromeClient()
             // Keep the default hardware layer. A software layer (an old workaround for
             // transparent WebViews) makes Chromium paint the CVV input squished.
             setBackgroundColor(Color.TRANSPARENT)
@@ -589,4 +590,13 @@ internal fun isTapHostedHttpsUrl(url: String?): Boolean {
     val host = uri.host?.lowercase(Locale.ROOT) ?: return false
     return uri.scheme.equals("https", ignoreCase = true) &&
         (host == "tap.company" || host.endsWith(".tap.company"))
+}
+
+/**
+ * Without a WebChromeClient that handles them, Chromium writes the page's console messages to
+ * logcat together with the page address, and the card page's address carries the card
+ * configuration (customer contact details, merchant, public key). Consume them.
+ */
+internal class QuietWebChromeClient : WebChromeClient() {
+    override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean = true
 }

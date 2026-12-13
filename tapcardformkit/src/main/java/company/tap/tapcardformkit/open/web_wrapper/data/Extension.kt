@@ -36,7 +36,6 @@ fun Context.getDimensionsInDp(dimension: Int): Int {
 }
 
 fun Context.getAssetFile(filename: String): Int {
-    Log.e("packagename", this.packageName.toString())
     return resources.getIdentifier(
         filename,
         rawFolderRefrence,

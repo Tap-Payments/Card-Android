@@ -19,6 +19,7 @@ import company.tap.tapcardformkit.getDeviceSpecs
 import company.tap.tapcardformkit.open.CardDataConfiguration
 import company.tap.tapcardformkit.open.web_wrapper.TapCardKit
 import company.tap.tapcardformkit.open.web_wrapper.handleSSlError
+import company.tap.tapcardformkit.open.web_wrapper.QuietWebChromeClient
 import company.tap.taplocalizationkit.LocalizationManager
 import java.util.*
 
@@ -51,6 +52,7 @@ class ThreeDsWebViewActivity : AppCompatActivity() {
             requestFocus()
             webView.loadUrl(TapCardKit.threeDsResponse.threeDsUrl)
             webViewClient = threeDsWebViewClient()
+            webChromeClient = QuietWebChromeClient()
         }
 
         threeDsBottomsheet = ThreeDsBottomSheetFragment(webView, onCancel = {
@@ -71,7 +73,6 @@ class ThreeDsWebViewActivity : AppCompatActivity() {
             webView: WebView?,
             request: WebResourceRequest?
         ): Boolean {
-            Log.e("url3ds", request?.url.toString())
             when (request?.url?.toString()?.contains(TapCardKit.threeDsResponse.keyword)) {
                 true -> {
                     threeDsBottomsheet.dialog?.dismiss()
