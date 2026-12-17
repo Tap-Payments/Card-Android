@@ -66,9 +66,9 @@ class ThreeDsWebViewActivity : AppCompatActivity() {
         }
 
         threeDsBottomsheet = ThreeDsBottomSheetFragment(webView, onCancel = {
-            tapCardKit.init()
-            CardDataConfiguration.getTapCardStatusListener()?.onCardError("User canceled 3ds")
-
+            // Reloads the card form, then onCanceled, then the onCardError("User canceled 3ds")
+            // merchants already read.
+            tapCardKit.handleAuthenticationCanceled()
         })
 
 

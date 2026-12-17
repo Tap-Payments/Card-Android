@@ -85,6 +85,8 @@ android {
 
 dependencies {
     testImplementation 'junit:junit:4.13.2'
+    // The real org.json, so tests can run code that builds or reads JSON: android.jar only stubs it.
+    testImplementation 'org.json:json:20240303'
 
 
     implementation 'androidx.core:core-ktx:1.8.0'

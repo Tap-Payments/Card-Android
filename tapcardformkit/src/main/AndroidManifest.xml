@@ -24,6 +24,22 @@
         <activity
             android:name=".open.web_wrapper.presentation.scanner_activity.ScannerActivity"
             android:theme="@style/Theme.AppCompat" />
+        <!-- Catches the passkey's return link from the browser. The same link as Pay-Button-Android. -->
+        <activity
+            android:name=".open.web_wrapper.presentation.threeDsWebView.passkey.ThreeDSPasskeyRedirectActivity"
+            android:exported="true"
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="tapcardwebsdk"
+                    android:host="onpasskeyredirect" />
+            </intent-filter>
+        </activity>
     </application>
 
 </manifest>

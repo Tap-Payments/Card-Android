@@ -10,6 +10,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import java.lang.ref.WeakReference
 
 
 import company.tap.tapcardformkit.open.web_wrapper.internal.scanner.TapScannerCallback
@@ -30,9 +31,23 @@ class ScannerActivity : AppCompatActivity(), TapTextRecognitionCallBack, TapScan
     lateinit var webView: WebView
     private var textRecognitionML: TapTextRecognitionML? = null
 
+    companion object {
+        private var openScanner: WeakReference<ScannerActivity>? = null
+
+        /** True while a scanner the card opened is on screen. One at a time. */
+        internal val isOpen: Boolean
+            get() = openScanner?.get()?.isFinishing == false
+
+        /** Closes the scanner, when one is open. Used when the card is set up again. */
+        internal fun close() {
+            openScanner?.get()?.finish()
+            openScanner = null
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        openScanner = WeakReference(this)
         setContentView(company.tap.tapcardformkit.R.layout.scanner_activity)
 
         textRecognitionML = TapTextRecognitionML(this)
@@ -131,6 +146,11 @@ class ScannerActivity : AppCompatActivity(), TapTextRecognitionCallBack, TapScan
         Toast.makeText(this@ScannerActivity, card?.cardNumber.toString(), Toast.LENGTH_LONG).show()
 
     }*/
+    override fun onDestroy() {
+        if (openScanner?.get() === this) openScanner = null
+        super.onDestroy()
+    }
+
     override fun onBackPressed() {
         super.onBackPressed()
         finish()
