@@ -23,6 +23,14 @@ buildscript {
 
 allprojects {
     repositories {
+        // CardlensKit, the card scanner, from a local build of the cardlens
+        // repository until it is released: run
+        // `./gradlew :cardlenskit:publishToMavenLocal` there first. Only that
+        // group is read from ~/.m2, so nothing else this build uses can come
+        // from a stale local copy.
+        mavenLocal {
+            content { includeGroup 'com.github.Tap-Payments.cardlens' }
+        }
         google()
         //jcenter()
         mavenCentral()

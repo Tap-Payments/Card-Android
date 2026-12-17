@@ -23,7 +23,7 @@
             android:theme="@style/Theme.Transparent" />
         <activity
             android:name=".open.web_wrapper.presentation.scanner_activity.ScannerActivity"
-            android:theme="@style/Theme.AppCompat" />
+            android:theme="@style/Theme.AppCompat.NoActionBar" />
         <!-- Catches the passkey's return link from the browser. The same link as Pay-Button-Android. -->
         <activity
             android:name=".open.web_wrapper.presentation.threeDsWebView.passkey.ThreeDSPasskeyRedirectActivity"

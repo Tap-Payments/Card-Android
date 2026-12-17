@@ -32,7 +32,6 @@ import company.tap.tapcardformkit.open.web_wrapper.internal.tapLog
 import company.tap.tapcardformkit.open.web_wrapper.presentation.threeDsWebView.passkey.PasskeyRedirect
 import company.tap.tapcardformkit.open.web_wrapper.presentation.threeDsWebView.passkey.ThreeDSPasskeySession
 import company.tap.tapcardformkit.open.web_wrapper.presentation.scanner_activity.ScannerActivity
-//import company.tap.tapcardformkit.open.web_wrapper.presentation.scanner_activity.ScannerActivity
 import company.tap.tapcardformkit.open.web_wrapper.presentation.threeDsWebView.ThreeDsWebViewActivity
 
 

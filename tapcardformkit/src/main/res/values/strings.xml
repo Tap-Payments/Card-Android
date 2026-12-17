@@ -28,4 +28,11 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     <string name="back">Back</string>
     <string name="msg_dismiss">dismiss</string>
     <string name="msg_ok">ok</string>
+
+    <!-- The card scanner. The screen itself has no words: these are what a
+         screen reader says for its buttons, and the message when the camera is refused. -->
+    <string name="scanner_close">Close</string>
+    <string name="scanner_torch_on">Turn torch on</string>
+    <string name="scanner_torch_off">Turn torch off</string>
+    <string name="scanner_camera_denied">Allow camera access to scan your card</string>
 </resources>
