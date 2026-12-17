@@ -66,8 +66,9 @@ internal object PasskeyRedirect {
      * What to hand the card form (`window.loadAuthentication`) once the browser came back.
      *
      * The return page bounces to `tapcardwebsdk://onpasskeyredirect?data=…`. A url in `data` is
-     * handed over as it is, a base64 one is decoded first. Anything else falls back to the
-     * return page rebuilt from the keyword and the id the 3DS page was given.
+     * handed over as it is, a base64 one is decoded first, but only when it is a page we expect
+     * (see [isTrustedReturnUrl]). Anything else falls back to the return page rebuilt from the
+     * keyword and the id the 3DS page was given.
      * @param data the `data` query parameter of the callback, or null
      * @param callbackUrl the whole callback, the last resort
      * @param decodeBase64 decodes standard (not url-safe) base64, and throws on bad input
@@ -82,7 +83,7 @@ internal object PasskeyRedirect {
     ): String {
         if (!data.isNullOrEmpty()) {
             val unwrapped = base64Text(data, decodeBase64) ?: data
-            if (isHttpUrl(unwrapped)) return unwrapped
+            if (isTrustedReturnUrl(unwrapped, redirectUrl)) return unwrapped
         }
         return assumedReturnUrl(redirectUrl, keyword, identifier) ?: callbackUrl
     }
@@ -123,15 +124,40 @@ internal object PasskeyRedirect {
         }
     }
 
-    private fun isHttpUrl(value: String): Boolean {
-        val uri = try {
-            URI(value)
-        } catch (e: URISyntaxException) {
-            return false
+    /**
+     * True when [url] may be handed to the card form as the passkey's answer: an https page on
+     * `tap.company` or a subdomain, or a page on the same scheme and host as the return page the
+     * card form sent ([redirectUrl]).
+     *
+     * The return link has to be exported so the browser can open it, which means any app on the
+     * phone can open it too, with a `data` of its own. This keeps such an app from choosing the
+     * address the card form loads.
+     */
+    fun isTrustedReturnUrl(url: String?, redirectUrl: String?): Boolean {
+        val uri = parse(url) ?: return false
+        val host = uri.host?.lowercase() ?: return false
+        if (uri.scheme.equals("https", ignoreCase = true) &&
+            (host == TAP_HOST || host.endsWith(".$TAP_HOST"))
+        ) {
+            return true
         }
-        val scheme = uri.scheme ?: return false
-        return (scheme.equals("https", true) || scheme.equals("http", true)) && !uri.host.isNullOrBlank()
+        val returnPage = parse(redirectUrl) ?: return false
+        val returnHost = returnPage.host?.lowercase() ?: return false
+        val webScheme = uri.scheme.equals("https", true) || uri.scheme.equals("http", true)
+        return webScheme && uri.scheme.equals(returnPage.scheme, ignoreCase = true) &&
+            host == returnHost && uri.port == returnPage.port
     }
+
+    private fun parse(url: String?): URI? {
+        if (url.isNullOrBlank()) return null
+        return try {
+            URI(url).takeIf { it.scheme != null && !it.host.isNullOrBlank() }
+        } catch (e: URISyntaxException) {
+            null
+        }
+    }
+
+    private const val TAP_HOST = "tap.company"
 
     private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
 }

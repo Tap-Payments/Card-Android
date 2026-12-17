@@ -75,6 +75,42 @@ class PasskeyRedirectTest {
     }
 
     @Test
+    fun anAddressOutsideTapAndTheReturnPageIsNotHandedOver() {
+        val rebuilt = "https://sdk.dev.tap.company/?auth_payer=auth_payer_1"
+
+        assertEquals(rebuilt, redirection(data = "https://evil.example/?auth_payer=x"))
+        assertEquals(rebuilt, redirection(data = urlSafe("https://evil.example/?auth_payer=x")))
+        assertEquals(rebuilt, redirection(data = "https://sdk.tap.company.evil.example/"))
+        assertEquals(rebuilt, redirection(data = "http://sdk.tap.company/?auth_payer=x"))
+        assertEquals(rebuilt, redirection(data = "javascript:alert(1)"))
+    }
+
+    @Test
+    fun theMerchantsOwnReturnPageIsHandedOver() {
+        val url = "https://merchant.example/return?auth_payer=auth_payer_1"
+
+        assertEquals(
+            url,
+            PasskeyRedirect.redirectionUrl(url, "tapcardwebsdk://onpasskeyredirect",
+                "https://merchant.example/return", "auth_payer", "auth_payer_1", decode)
+        )
+    }
+
+    @Test
+    fun aTrustedAddressIsTapOverHttpsOrTheReturnPagesOwnHost() {
+        assertTrue(PasskeyRedirect.isTrustedReturnUrl("https://tap.company/x", null))
+        assertTrue(PasskeyRedirect.isTrustedReturnUrl("https://SDK.TAP.COMPANY/x", null))
+        assertTrue(PasskeyRedirect.isTrustedReturnUrl("https://shop.example/done", "https://shop.example/return"))
+
+        assertFalse(PasskeyRedirect.isTrustedReturnUrl("https://eviltap.company/", null))
+        assertFalse(PasskeyRedirect.isTrustedReturnUrl("https://evil.com\\@sdk.tap.company/", null))
+        assertFalse(PasskeyRedirect.isTrustedReturnUrl("http://shop.example/done", "https://shop.example/return"))
+        assertFalse(PasskeyRedirect.isTrustedReturnUrl("https://shop.example:8443/done", "https://shop.example/return"))
+        assertFalse(PasskeyRedirect.isTrustedReturnUrl("https://other.example/done", "https://shop.example/return"))
+        assertFalse(PasskeyRedirect.isTrustedReturnUrl(null, "https://shop.example/return"))
+    }
+
+    @Test
     fun withNothingToRebuildFromTheCallbackItselfIsHandedOver() {
         assertEquals(
             "tapcardwebsdk://onpasskeyredirect",
