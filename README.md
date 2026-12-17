@@ -657,8 +657,33 @@ interface TapCardStatusDelegate {
        
    }
 
+   override fun onCanceled()
+   /**
+     *  Optional. Will be fired when the payer backs out of 3DS (its Back button), or comes back to
+     *  the app without finishing a passkey. The card form loads again, and
+     *  onCardError("User canceled 3ds") still follows, as before.
+     */
+
+   override fun onScannerClick()
+   /**
+     *  Optional. Will be fired when the payer taps the scan-card button, before the scanner opens.
+     */
+
+   override fun onThreeDSRedirect(data: String)
+   /**
+     *  Optional. Will be fired when a 3DS page is about to open.
+     *  Parameter data: the redirect details in JSON format: threeDsUrl, redirectUrl, keyword, powered
+     */
+
 
 }
 
 
 ```
+
+### Passkey 3DS
+
+A 3DS challenge that is a passkey can't run inside the card's web view, so it opens in the payer's
+browser. When the passkey is done, the browser returns to the app through
+`tapcardwebsdk://onpasskeyredirect`. The SDK declares that link in its own manifest, so the app
+adds nothing. It is the same link Pay-Button-Android uses.

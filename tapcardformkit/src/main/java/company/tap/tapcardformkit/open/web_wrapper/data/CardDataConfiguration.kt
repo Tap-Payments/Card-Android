@@ -171,5 +171,22 @@ interface TapCardStatusDelegate {
 
     fun onChangeSaveCard(enabled: Boolean) {}
 
+    /**
+     * The payer backed out of 3DS (its Back button) or of a passkey (came back to the app without
+     * finishing it). The card form is loaded again. [onCardError] with "User canceled 3ds" still
+     * follows, as before, for merchants who already read it to spot a cancel.
+     */
+    fun onCanceled() {}
+
+    /** The payer tapped the scan-card button. The scanner opens after this. */
+    fun onScannerClick() {}
+
+    /**
+     * A 3DS page is about to open.
+     * @param data the redirect details the card form sent, as JSON: `threeDsUrl`, `redirectUrl`,
+     * `keyword` and `powered`
+     */
+    fun onThreeDSRedirect(data: String) {}
+
 
 }
