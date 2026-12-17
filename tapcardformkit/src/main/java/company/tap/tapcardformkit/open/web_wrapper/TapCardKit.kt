@@ -15,7 +15,6 @@ import android.view.ViewGroup
 import android.webkit.*
 import android.widget.*
 import androidx.annotation.RequiresApi
-import com.google.gson.Gson
 import com.tap.commondatamodels.TapTheme
 import company.tap.nfcreader.open.utils.TapNfcUtils
 import company.tap.tapcardformkit.*
@@ -26,22 +25,22 @@ import company.tap.tapcardformkit.open.web_wrapper.data.network.model.ThreeDsRes
 import company.tap.tapcardformkit.open.web_wrapper.presentation.nfc_activity.nfcbottomsheet.NFCBottomSheetActivity
 import company.tap.tapcardformkit.open.web_wrapper.presentation.nfc_activity.nfcbottomsheet.NfcBottomSheet
 import company.tap.tapcardformkit.open.web_wrapper.data.keyValueName
-import company.tap.tapcardformkit.open.web_wrapper.data.urlWebStarter
+import company.tap.tapcardformkit.open.web_wrapper.data.headersKey
+import company.tap.tapcardformkit.open.web_wrapper.data.network.CardConfigApi
 import company.tap.tapcardformkit.open.web_wrapper.internal.ThemeManager
+import company.tap.tapcardformkit.open.web_wrapper.internal.tapLog
+import company.tap.tapcardformkit.open.web_wrapper.presentation.threeDsWebView.passkey.PasskeyRedirect
+import company.tap.tapcardformkit.open.web_wrapper.presentation.threeDsWebView.passkey.ThreeDSPasskeySession
 import company.tap.tapcardformkit.open.web_wrapper.presentation.scanner_activity.ScannerActivity
-//import company.tap.tapcardformkit.open.web_wrapper.presentation.scanner_activity.ScannerActivity
 import company.tap.tapcardformkit.open.web_wrapper.presentation.threeDsWebView.ThreeDsWebViewActivity
 
 
-import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.net.URI
 import java.net.URISyntaxException
-import java.net.URLEncoder
 import java.util.*
 
 
@@ -51,9 +50,7 @@ class TapCardKit : LinearLayout {
     lateinit var webViewFrame: FrameLayout
     private var cardPrefillPair: Pair<String, String> = Pair("", "")
     private var userIpAddress = ""
-    private val retrofit = RetrofitClient.getClient()
     private val retrofit2 = RetrofitClient.getClient2()
-    private val cardConfigurationApi = retrofit.create(UserApi::class.java)
     private val ipAddressConfiguration = retrofit2.create(IPaddressApi::class.java)
     private val sdkScope = MainScope()
 
@@ -81,12 +78,18 @@ class TapCardKit : LinearLayout {
         }
 
     /**
-     * Both lookups start as soon as the view exists, so they overlap with the merchant's
-     * setup and the config download instead of running one after another in front of the
-     * page load..
+     * The card form the config api answered with for the current configuration. Loaded again
+     * when the payer backs out of 3DS, as Card-iOS does, instead of asking the api again.
      */
-    private val urlPrefixLookup: Deferred<String?> = sdkScope.async { fetchCardUrlPrefix() }
+    private var lastCardFormUrl: String? = null
 
+    /** The config api call that is running, if any. A newer configuration replaces it. */
+    private var cardFormRequest: Job? = null
+
+    /**
+     * The IP lookup starts as soon as the view exists, so it overlaps with the merchant's setup
+     * and the config api call instead of running in front of the page load.
+     */
     init {
         sdkScope.launch { getDeviceLocation() }
     }
@@ -204,21 +207,98 @@ class TapCardKit : LinearLayout {
     }
 
     /**
-     * Loads the card page. The IP lookup is never waited for: the page does not need the IP
-     * to render, and it is handed over on onReady or as soon as it arrives after that.
+     * Asks the config api for the card form, then loads it. The IP lookup is never waited for:
+     * the page does not need the IP to render, and it is handed over on onReady or as soon as it
+     * arrives after that.
      */
     private fun loadCard() {
-        sdkScope.launch {
+        cardFormRequest?.cancel()
+        lastCardFormUrl = null
+        cardFormRequest = sdkScope.launch {
             isCardReady = false
             applyThemeForShimmer()
-            // The prefix decides which page is loaded, so it is waited for, but only briefly.
-            val cardUrlPrefix =
-                withTimeoutOrNull(URL_PREFIX_LOOKUP_TIMEOUT_MS) { urlPrefixLookup.await() }
-                    ?: defaultCardUrlPrefix()
-            val url =
-                "${cardUrlPrefix}${encodeConfigurationMapToUrl(CardDataConfiguration.configurationsAsHashMap)}"
+            val configuration: Map<String, Any?> =
+                HashMap(CardDataConfiguration.configurationsAsHashMap ?: hashMapOf())
+            val headers = (configuration[headersKey] as? Map<*, *>)
+                ?.entries
+                ?.associate { it.key.toString() to it.value.toString() }
+                .orEmpty()
+            tapLog("TapCard: asking the config api for the card form")
+            when (val result = CardConfigApi.requestCardFormUrl(configuration, headers)) {
+                is CardConfigApi.Result.Failure -> cardFormFailed(result.reason)
+                is CardConfigApi.Result.CardForm -> {
+                    // The card view only ever shows Tap's own pages: anything else would stay
+                    // blank behind the navigation guard, so tell the merchant instead.
+                    if (!isTapHostedHttpsUrl(result.url)) {
+                        cardFormFailed("the config api answered with a page outside tap.company")
+                    } else {
+                        tapLog("TapCard: loading the card form")
+                        lastCardFormUrl = result.url
+                        cardWebview.loadUrl(result.url)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun cardFormFailed(reason: String) {
+        // Only the kind of failure (api / response / network error): the reason can carry the
+        // server's whole answer, which is never logged. The merchant gets all of it.
+        tapLog("TapCard: the card form did not load, ${reason.substringBefore(' ')} error")
+        CardDataConfiguration.getTapCardStatusListener()?.onCardError(CardConfigApi.errorJson(reason))
+    }
+
+    /** Loads the current card form again, or asks the config api again when there is none yet. */
+    private fun reloadCardForm() {
+        val url = lastCardFormUrl
+        if (url == null) {
+            loadCard()
+        } else {
+            isCardReady = false
             cardWebview.loadUrl(url)
         }
+    }
+
+    /**
+     * Closes what the last configuration left open: the scanner and a running passkey. A 3DS
+     * page is left as it was. Called before a new configuration is loaded.
+     */
+    internal fun teardown() {
+        ScannerActivity.close()
+        ThreeDSPasskeySession.current?.cancel()
+    }
+
+    /**
+     * The payer backed out of 3DS or of a passkey. The card form is loaded again, and the
+     * merchant gets onCanceled, then the onCardError merchants already read to spot a cancel.
+     */
+    internal fun handleAuthenticationCanceled() {
+        tapLog("TapCard: the payer canceled the 3ds")
+        reloadCardForm()
+        CardDataConfiguration.getTapCardStatusListener()?.onCanceled()
+        CardDataConfiguration.getTapCardStatusListener()?.onCardError(USER_CANCELED_3DS)
+    }
+
+    /** Runs a passkey challenge in the browser: the card's web view can't serve one. */
+    private fun startPasskey(response: ThreeDsResponse) {
+        ThreeDSPasskeySession.start(
+            context = context,
+            threeDsUrl = response.threeDsUrl,
+            redirectUrl = response.redirectUrl,
+            keyword = response.keyword,
+            listener = object : ThreeDSPasskeySession.Listener {
+                override fun onSucceeded(redirectionUrl: String) {
+                    tapLog("TapCard: the passkey came back, handing it to the card form")
+                    generateTapAuthenticate(redirectionUrl)
+                }
+
+                override fun onCanceled() = handleAuthenticationCanceled()
+
+                override fun onFailed(reason: String) {
+                    CardDataConfiguration.getTapCardStatusListener()?.onCardError(reason)
+                }
+            }
+        )
     }
 
     private suspend fun getDeviceLocation() {
@@ -237,32 +317,6 @@ class TapCardKit : LinearLayout {
         } catch (e: Exception) {
             Log.e("error", e.message.toString())
         }
-    }
-
-    /**
-     * @return the card page prefix published for this SDK version, or null when there is none
-     * or the lookup fails. Callers fall back to [defaultCardUrlPrefix].
-     */
-    private suspend fun fetchCardUrlPrefix(): String? {
-        return try {
-            val usersResponse = cardConfigurationApi.getCardConfiguration()
-            if (usersResponse.android.toString()
-                    .contains(BuildConfig.VERSION_CODE.toString())
-            ) {
-                usersResponse.android.`50`.takeIf { isTapHostedHttpsUrl(it) }
-            } else {
-                null
-            }
-        } catch (e: Exception) {
-            null
-        }
-    }
-
-    private fun defaultCardUrlPrefix(): String {
-        if (urlWebStarter.isNullOrBlank()) {
-            urlWebStarter = "https://sdk.beta.tap.company/v2/card/wrapper?configurations="
-        }
-        return urlWebStarter
     }
 
     private fun applyThemeForShimmer() {
@@ -317,15 +371,6 @@ class TapCardKit : LinearLayout {
             this@TapCardKit.context.resources,
             R.raw.lang
         )
-
-    }
-
-
-    private fun encodeConfigurationMapToUrl(configuraton: HashMap<String, Any>?): String? {
-        val gson = Gson()
-        val json: String = gson.toJson(configuraton)
-        val encodedUrl = URLEncoder.encode(json, "UTF-8")
-        return encodedUrl
 
     }
 
@@ -439,14 +484,20 @@ class TapCardKit : LinearLayout {
                      */
                     val queryParams =
                         request?.url?.getQueryParameterFromUri(keyValueName).toString()
+                    CardDataConfiguration.getTapCardStatusListener()?.onThreeDSRedirect(queryParams)
                     val response = try {
                         queryParams.getModelFromJson()
                     } catch (e: Exception) {
                         null
                     }
+                    // The https check comes first, for the passkey too.
                     if (response != null && isHttpsUrl(response.threeDsUrl)) {
                         threeDsResponse = response
-                        navigateTo3dsActivity()
+                        if (PasskeyRedirect.requiresSystemBrowser(response.threeDsUrl, response.keyword)) {
+                            startPasskey(response)
+                        } else {
+                            navigateTo3dsActivity()
+                        }
                     } else {
                         CardDataConfiguration.getTapCardStatusListener()
                             ?.onCardError("Failed to start authentication process")
@@ -459,11 +510,15 @@ class TapCardKit : LinearLayout {
                         ?.onChangeSaveCard(request?.url?.getQueryParameterFromUri(keyValueName).toBoolean())
                 }
                 if (request?.url.toString().contains(CardFormWebStatus.onScannerClick.name)) {
-                    /**
-                     * navigate to Scanner Activity
-                     */
-                    val intent = Intent(context, ScannerActivity::class.java)
-                    (context).startActivity(intent)
+                    CardDataConfiguration.getTapCardStatusListener()?.onScannerClick()
+                    // One scanner at a time: a second tap while it opens does nothing.
+                    if (ScannerActivity.isOpen) {
+                        tapLog("TapCard: the scanner is already open")
+                    } else {
+                        tapLog("TapCard: opening the scanner")
+                        val intent = Intent(context, ScannerActivity::class.java)
+                        (context).startActivity(intent)
+                    }
 
                 }
                 if (request?.url.toString().contains(CardFormWebStatus.onNfcClick.name)) {
@@ -593,13 +648,14 @@ class TapCardKit : LinearLayout {
         cardWebview.evaluateJavascript("window.generateTapToken()", null)
     }
     override fun onDetachedFromWindow() {
+        cardFormRequest?.cancel()
         cardWebview.destroy()
         super.onDetachedFromWindow()
     }
 }
 
-/** How long the page load may wait for the per-version url prefix before using the default. */
-private const val URL_PREFIX_LOOKUP_TIMEOUT_MS = 2000L
+/** What onCardError says after onCanceled, unchanged so merchants who check it keep working. */
+internal const val USER_CANCELED_3DS = "User canceled 3ds"
 
 /**
  * A certificate error on the card page or the 3DS page means the connection can't be trusted:
@@ -644,8 +700,8 @@ internal fun isTapHostedHttpsUrl(url: String?): Boolean {
 
 /**
  * Without a WebChromeClient that handles them, Chromium writes the page's console messages to
- * logcat together with the page address, and the card page's address carries the card
- * configuration (customer contact details, merchant, public key). Consume them.
+ * logcat together with the page address, and the page may log card or customer details. The 3DS
+ * page is a bank's. Consume them.
  */
 internal class QuietWebChromeClient : WebChromeClient() {
     override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean = true

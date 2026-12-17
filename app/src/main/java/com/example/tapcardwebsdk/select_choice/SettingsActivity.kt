@@ -464,7 +464,9 @@ class SettingsActivity : AppCompatActivity(), SimpleSettingsConfig.PreferenceCal
 
 
             intent.putExtra("showPowerdBy", getPrefBooleanValue("displayPoweredByKey",true))
-            intent.putExtra("publicKey", getPrefStringValue("publicKey","REPLACE_WITH_YOUR_KEY"))
+            // The sandbox key the Card-iOS example uses: with the placeholder the card form
+            // answers "invalid api key".
+            intent.putExtra("publicKey", getPrefStringValue("publicKey", SANDBOX_PUBLIC_KEY))
             intent.putExtra("merchantId", getPrefStringValue("merchantIdKey","1124340"))
 
             /**
@@ -500,6 +502,11 @@ class SettingsActivity : AppCompatActivity(), SimpleSettingsConfig.PreferenceCal
      */
     private fun migrateDefaults() {
         val prefs = getPrefs()
+        // preferences.xml used to default the key to a placeholder, and the settings screen saves
+        // an XML default the first time it opens, so older installs have the placeholder on disk.
+        if (prefs.getString(PUBLIC_KEY_PREF, null) == PLACEHOLDER_PUBLIC_KEY) {
+            prefs.edit().putString(PUBLIC_KEY_PREF, SANDBOX_PUBLIC_KEY).apply()
+        }
         if (prefs.getBoolean(MIGRATED_KEY, false)) return
         prefs.edit()
             .putString("selectedthemeKey", "device")
@@ -512,5 +519,9 @@ class SettingsActivity : AppCompatActivity(), SimpleSettingsConfig.PreferenceCal
         /** Survives Back from the card screen, so the auto-open happens once per launch. */
         private var autoOpenedCardScreen = false
         private const val MIGRATED_KEY = "defaultsMigratedToDeviceTheme"
+        private const val PUBLIC_KEY_PREF = "publicKey"
+        private const val PLACEHOLDER_PUBLIC_KEY = "REPLACE_WITH_YOUR_KEY"
+        /** Keep in step with the publicKey default in res/xml/preferences.xml. */
+        private const val SANDBOX_PUBLIC_KEY = "pk_test_YhUjg9PNT8oDlKJ1aE2fMRz7"
     }
 }

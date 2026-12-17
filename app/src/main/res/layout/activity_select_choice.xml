@@ -57,7 +57,7 @@
                 android:layout_weight="0.8"
                 android:inputType="text"
                 android:textSize="14sp"
-                android:text="REPLACE_WITH_YOUR_KEY"
+                android:text="pk_test_YhUjg9PNT8oDlKJ1aE2fMRz7"
                 android:textAlignment="center" />
 
 

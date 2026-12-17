@@ -12,7 +12,7 @@
 
         <EditTextPreference
             app:key="publicKey"
-            app:defaultValue="REPLACE_WITH_YOUR_KEY"
+            app:defaultValue="pk_test_YhUjg9PNT8oDlKJ1aE2fMRz7"
             app:title="Public Key"
             app:useSimpleSummaryProvider="true"/>
 

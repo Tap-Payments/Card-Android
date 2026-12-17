@@ -1,0 +1,4 @@
+<!-- The round, translucent backing of the scanner's close and torch buttons. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="#33FFFFFF" />
+</shape>

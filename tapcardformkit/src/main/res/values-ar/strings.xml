@@ -14,4 +14,9 @@
     <string name="back">الرجوع</string>
     <string name="msg_ok">تم</string>
     <string name="msg_dismiss">اغلاق</string>
+
+    <string name="scanner_close">إغلاق</string>
+    <string name="scanner_torch_on">تشغيل الكشاف</string>
+    <string name="scanner_torch_off">إطفاء الكشاف</string>
+    <string name="scanner_camera_denied">اسمح بالوصول إلى الكاميرا لمسح بطاقتك</string>
 </resources>
