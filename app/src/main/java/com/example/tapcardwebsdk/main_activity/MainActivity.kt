@@ -365,6 +365,18 @@ class MainActivity : AppCompatActivity() {
 
                         }
 
+                        override fun onCanceled() {
+                            logCallback("onCanceled")
+                        }
+
+                        override fun onScannerClick() {
+                            logCallback("onScannerClick")
+                        }
+
+                        override fun onThreeDSRedirect(data: String) {
+                            logCallback("onThreeDSRedirect  $data")
+                        }
+
 
                     },cardNumber,cardExpiry)
     /*    Function used in flutter plugin        DataConfiguration.initializeSDK(this,configuration,object : TapCardStatusDelegate{
